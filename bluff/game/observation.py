@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from bluff.game.actions import CALL_ACTIONS, Action
 
 OBSERVATION_SIZE = 8
+VECTOR_SCALES = (15.0, 10.0, 15.0, 10.0, 1.0, 1.0, 5.0, 10.0)  # typical max of each number
 
 
 @dataclass(frozen=True)
@@ -80,3 +81,11 @@ class Observation:
             float(self.own_pairs),
             float(self.own_singles),
         ]
+
+    def to_scaled_vector(self) -> list[float]:
+        '''
+        Returns to_vector() with each number divided by its VECTOR_SCALES entry, so most values
+        land between 0 and 1. Learning agents train faster and more stably on scaled inputs.
+        The scales match the default game settings (15 points to win, hands of 10 cards).
+        '''
+        return [value / scale for value, scale in zip(self.to_vector(), VECTOR_SCALES)]

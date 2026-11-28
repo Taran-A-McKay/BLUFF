@@ -4,6 +4,7 @@ Shared pieces for the agents that learn Q-values (tabular, linear and neural).
 Contents, in order
 - choose_epsilon_greedy picks an action, usually the best one and sometimes a random one
 - next_decision_actions says which actions can follow a transition, for the Q-learning target
+- action_mask turns a set of actions into True/False flags for neural agents
 - decay_epsilon lowers the exploration rate after each game
 '''
 
@@ -44,6 +45,14 @@ def next_decision_actions(action: Action, next_observation: Observation) -> tupl
     if action in PLAY_ACTIONS:
         return next_observation.legal_call_actions()
     return next_observation.legal_play_actions()
+
+
+def action_mask(actions: tuple[Action, ...]) -> list[bool]:
+    '''
+    Returns one True or False per action (in Action order), True for the actions given.
+    Neural agents use it to ignore the outputs for actions that can't be taken.
+    '''
+    return [action in actions for action in Action]
 
 
 def decay_epsilon(epsilon: float, epsilon_decay: float, epsilon_min: float) -> float:

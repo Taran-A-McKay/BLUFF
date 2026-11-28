@@ -5,7 +5,7 @@ Each action has its own weight for each feature, and an action's Q-value is the 
 the features. Because similar situations have similar features, the agent can generalize to
 situations it hasn't seen, unlike the tabular agent.
 
-The features are the observation numbers scaled to roughly 0 to 1, plus a constant bias of 1.
+The features are the observation's scaled numbers (roughly 0 to 1) plus a constant bias of 1.
 
 Contents, in order
 - LinearQSettings, the agent's settings and defaults
@@ -19,10 +19,9 @@ from dataclasses import dataclass
 from bluff.agents.base import Agent
 from bluff.agents.q_learning import choose_epsilon_greedy, decay_epsilon, next_decision_actions
 from bluff.game.actions import Action
-from bluff.game.observation import Observation
+from bluff.game.observation import OBSERVATION_SIZE, Observation
 
-FEATURE_SCALES = (15.0, 10.0, 15.0, 10.0, 1.0, 1.0, 5.0, 10.0)  # matches Observation.to_vector
-NUM_FEATURES = len(FEATURE_SCALES) + 1  # plus the bias
+NUM_FEATURES = OBSERVATION_SIZE + 1  # plus the bias
 
 
 @dataclass(frozen=True)
@@ -135,8 +134,6 @@ class LinearQAgent(Agent):
 
 def make_features(observation: Observation) -> list[float]:
     '''
-    Returns the bias (1.0) followed by the observation's numbers divided by FEATURE_SCALES.
-    The scales use the default game settings, so most features land between 0 and 1.
+    Returns the bias (1.0) followed by the observation's scaled numbers.
     '''
-    scaled = [value / scale for value, scale in zip(observation.to_vector(), FEATURE_SCALES)]
-    return [1.0, *scaled]
+    return [1.0, *observation.to_scaled_vector()]
