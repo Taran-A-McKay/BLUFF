@@ -4,9 +4,9 @@ This is the style the BLUFF codebase follows. Everything in the repo should matc
 
 ## Formatting
 
-- Code is formatted with [Ruff](https://docs.astral.sh/ruff/) using 4-space indents and a line length of 100.
-- Ruff's linter is also used to catch things like unused imports and unused variables.
-- Run `ruff format .` and `ruff check .` before committing.
+- 4-space indents
+- Lines are at most 100 characters long.
+- No unused imports or variables.
 
 ## Naming
 
@@ -18,12 +18,12 @@ This is the style the BLUFF codebase follows. Everything in the repo should matc
 
 ## Docstrings
 
-Every file, class and function gets a docstring. Docstrings go inside the thing they describe, as its first line, so editors and `help()` can see them. They're written plainly and say what the thing does, what goes in and what comes out.
+Every file, class and function gets a docstring. Docstrings go inside the thing they describe, as its first line, so editors and `help()` can see them. They're written plainly and say what the thing does, what goes in and what comes out. Docstrings always use `'''` quotes.
 
 Every file starts with a docstring that says what's in it and how it's organized.
 
 ```python
-"""
+'''
 Simple baseline agents that follow fixed rules and never learn.
 
 Each agent always makes the same choice in the same situation. They are used as
@@ -33,18 +33,18 @@ Classes, in order
 - FairAgent never bluffs and never calls
 - SneakyAgent bluffs whenever it can
 - WaryAgent never bluffs and always calls
-"""
+'''
 ```
 
 Functions and classes follow the same idea.
 
 ```python
 def make_call_action(self, full_state: torch.Tensor) -> str:
-    """
+    '''
     Decides whether to call the opponent's last play a bluff.
     full_state has shape (8,) and holds the public game state plus the player's own hand.
     Returns either "call" or "no_call".
-    """
+    '''
 ```
 
 Type hints already show the types, so docstrings explain meaning and details like tensor shape instead.

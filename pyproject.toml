@@ -1,0 +1,10 @@
+[project]
+name = "bluff"
+version = "0.1.0"
+description = "A two-player bluffing card game for comparing learning agents"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+
+[tool.setuptools.packages.find]
+include = ["bluff*"]
+
