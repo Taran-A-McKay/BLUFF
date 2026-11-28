@@ -1,5 +1,5 @@
 '''
-Tests for the tabular, linear and static agents.
+Tests for the tabular, linear and static agents (including the frozen network).
 
 Checks the Q-learning update on a single transition, that static agents never change, and that
 a learning agent actually gets better against an opponent it can exploit.
@@ -7,10 +7,12 @@ a learning agent actually gets better against an opponent it can exploit.
 Run with pytest from the project folder.
 '''
 
+import torch
+
 from bluff.agents.linear import LinearQAgent, LinearQSettings
 from bluff.agents.q_learning import next_decision_actions
 from bluff.agents.simple import FairAgent, RandomAgent
-from bluff.agents.static import StaticLinearAgent
+from bluff.agents.static import FrozenNNAgent, StaticLinearAgent
 from bluff.agents.tabular import TabularQAgent, TabularQSettings
 from bluff.game.actions import Action
 from bluff.game.environment import GameEnvironment
@@ -73,3 +75,19 @@ def test_learning_agents_get_better_against_fair_agent() -> None:
         first_wins = sum(result.winner == 0 for result in results[:150])
         last_wins = sum(result.winner == 0 for result in results[-150:])
         assert last_wins > first_wins + 30
+
+
+def test_frozen_network_never_changes_and_is_repeatable() -> None:
+    '''
+    A frozen network agent makes the same choices with the same seed, and its weights are
+    unchanged after playing.
+    '''
+    agent = FrozenNNAgent(seed=2)
+    weights_before = [p.clone() for p in agent.network.parameters()]
+    GameEnvironment(agent, RandomAgent(seed=1), seed=0).play_episodes(20)
+    assert all(torch.equal(b, a) for b, a in zip(weights_before, agent.network.parameters()))
+
+    observation = Observation(3, 4, 5, 6, True, own_pairs=1, own_singles=2)
+    twin = FrozenNNAgent(seed=2)
+    assert agent.make_play_action(observation) == twin.make_play_action(observation)
+    assert agent.make_call_action(observation) == twin.make_call_action(observation)
