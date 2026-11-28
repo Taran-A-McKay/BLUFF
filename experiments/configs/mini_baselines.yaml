@@ -1,0 +1,16 @@
+name: mini_baselines
+description: >
+  A small, quick version of experiment 1 for checking what gets tracked and how it looks.
+  Every learner plays three simple opponents.
+seeds: [0, 1]
+episodes: 600
+learners:
+  - type: tabular
+  - type: linear
+  - type: dqn
+  - type: rnn
+  - type: lstm
+opponents:
+  - type: fair
+  - type: wary
+  - type: sequential_bluff

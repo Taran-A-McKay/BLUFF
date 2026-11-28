@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Raw experiment data (large, can be regenerated from the configs)
+results/raw/

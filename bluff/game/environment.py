@@ -25,7 +25,7 @@ from bluff.agents.base import Agent
 from bluff.game.actions import Action
 from bluff.game.observation import Observation
 from bluff.game.player import Player
-from bluff.game.results import EpisodeResult
+from bluff.game.results import DecisionRecord, EpisodeResult
 from bluff.game.settings import GameSettings
 
 logger = logging.getLogger(__name__)
@@ -53,6 +53,7 @@ class GameEnvironment:
         self.rng = random.Random(seed)
         self.last_play: LastPlay | None = None
         self.open_decisions: list[OpenDecision | None] = [None, None]
+        self.record_decisions = False  # when True, every decision is kept in the results
 
     def play_episodes(self, num_episodes: int) -> list[EpisodeResult]:
         '''
@@ -69,6 +70,7 @@ class GameEnvironment:
         self._start_episode()
         result = EpisodeResult()
         current_player = self.rng.randint(0, 1)
+        result.first_player = current_player
 
         for turn in range(1, self.settings.turn_limit + 1):
             result.turns = turn
@@ -139,6 +141,8 @@ class GameEnvironment:
         if observation.can_call():
             result.action_counts[current_player][call] += 1
             result.call_outcomes[current_player].record(call == Action.CALL, was_bluff)
+            if self.record_decisions:
+                result.decisions.append(DecisionRecord(current_player, observation, call))
         logger.debug(f"player {current_player} call = {call.name}, was bluff = {was_bluff}")
 
         self.last_play = None
@@ -163,6 +167,10 @@ class GameEnvironment:
 
         player.remove_cards(play)
         result.action_counts[current_player][play] += 1
+        if Action.BLUFF in observation.legal_play_actions():
+            result.bluff_chances[current_player] += 1
+        if self.record_decisions:
+            result.decisions.append(DecisionRecord(current_player, observation, play))
         logger.debug(f"player {current_player} play = {play.name}, cards = {player.hand_size()}")
 
         if player.has_empty_hand():
