@@ -94,10 +94,9 @@ class NeuralQAgent(Agent):
         '''
 
     @abstractmethod
-    def decision_state(self, observation: Observation, action_kind: str) -> list:
+    def decision_state(self, observation: Observation) -> list:
         '''
         Returns the network input for a decision about to be made from observation.
-        action_kind is "call" or "play".
         '''
 
     @abstractmethod
@@ -113,14 +112,14 @@ class NeuralQAgent(Agent):
         '''
         Picks a call action with epsilon-greedy.
         '''
-        state = self.decision_state(observation, "call")
+        state = self.decision_state(observation)
         return self.choose(state, observation.legal_call_actions())
 
     def make_play_action(self, observation: Observation) -> Action:
         '''
         Picks a play action with epsilon-greedy.
         '''
-        state = self.decision_state(observation, "play")
+        state = self.decision_state(observation)
         return self.choose(state, observation.legal_play_actions())
 
     def store_experience(

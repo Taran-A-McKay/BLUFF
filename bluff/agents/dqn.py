@@ -46,7 +46,7 @@ class DQNAgent(NeuralQAgent):
         '''
         return QNetwork(self.settings.hidden_size)
 
-    def decision_state(self, observation: Observation, action_kind: str) -> list[float]:
+    def decision_state(self, observation: Observation) -> list[float]:
         '''
         Returns the scaled observation. The DQN only ever sees the present moment.
         '''

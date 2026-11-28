@@ -2,15 +2,19 @@
 The game loop for BLUFF.
 
 GameEnvironment runs games between two agents. On each turn the current player first decides
-whether to call the opponent's last play a bluff, then plays cards. A play's outcome is only
-known once the opponent has made their call, so each play is held as pending until then.
+whether to call the opponent's last play a bluff, then plays cards.
 
-After every decision the environment hands the agent a transition (what it saw, what it did,
-the reward and what it saw next) so learning agents can learn from it.
+How agents get their transitions
+- Every decision stays open until the same agent's next decision (or the end of the game).
+- At that point the agent gets the transition (what it saw, what it did, the reward, what it
+  sees now) for learning.
+- So a play's reward covers everything up to the agent's next turn, including the opponent's
+  call and the opponent's own play. Every point change ends up in some reward.
 
 Contents, in order
 - GameEnvironment, with play_episodes and play_episode first and the turn steps after
-- PendingPlay, a small record of a play that is waiting for the opponent's call
+- LastPlay, the most recent play, waiting for the opponent's call
+- OpenDecision, a decision whose transition hasn't been handed to the agent yet
 '''
 
 import logging
@@ -47,7 +51,8 @@ class GameEnvironment:
         self.players = [Player(agent1), Player(agent2)]
         self.settings = settings if settings is not None else GameSettings()
         self.rng = random.Random(seed)
-        self.pending_play: PendingPlay | None = None
+        self.last_play: LastPlay | None = None
+        self.open_decisions: list[OpenDecision | None] = [None, None]
 
     def play_episodes(self, num_episodes: int) -> list[EpisodeResult]:
         '''
@@ -71,17 +76,16 @@ class GameEnvironment:
             if game_over:
                 break
             current_player = 1 - current_player
-        else:
-            self._store_final_play()  # turn limit reached, so the last play never gets a call
-
-        for player in self.players:
-            player.agent.update()
 
         result.points = (self.players[0].points, self.players[1].points)
         if result.points[0] > result.points[1]:
             result.winner = 0
         elif result.points[1] > result.points[0]:
             result.winner = 1
+        self._close_final_decisions(result.winner)
+
+        for player in self.players:
+            player.agent.update()
         logger.debug(f"game over, points = {result.points}, turns = {result.turns}")
         return result
 
@@ -89,7 +93,8 @@ class GameEnvironment:
         '''
         Resets both players, deals new hands and clears anything left over from the last game.
         '''
-        self.pending_play = None
+        self.last_play = None
+        self.open_decisions = [None, None]
         for player in self.players:
             player.reset()
             player.deal(*self._generate_hand())
@@ -99,7 +104,7 @@ class GameEnvironment:
         Runs one turn for current_player, which is a call decision (if there is a play to call)
         followed by a play. Returns whether the game is over.
         '''
-        if self.pending_play is not None:
+        if self.last_play is not None:
             game_over = self._make_call(current_player, result)
             if game_over:
                 return True
@@ -107,24 +112,24 @@ class GameEnvironment:
 
     def _make_call(self, current_player: int, result: EpisodeResult) -> bool:
         '''
-        Asks current_player whether to call the opponent's pending play, settles the points,
-        and gives both players their transitions. Returns whether the game is over.
+        Asks current_player whether to call the opponent's last play and settles the points.
+        Returns whether the game is over.
 
         A correct call moves points_per_call points from the bluffer to the caller. A wrong
         call costs the caller points_per_call points.
         '''
         caller = self.players[current_player]
-        opponent_index = 1 - current_player
-        opponent = self.players[opponent_index]
-        pending = self.pending_play
-        assert pending is not None
+        opponent = self.players[1 - current_player]
+        last_play = self.last_play
+        assert last_play is not None
 
-        observation = self._observe(current_player)
+        observation = self._start_decision(current_player)
         call = caller.agent.make_call_action(observation)
         if call not in observation.legal_call_actions():
             raise ValueError(f"agent chose illegal call action {call.name}")
+        self.open_decisions[current_player] = OpenDecision(observation, call)
 
-        was_bluff = pending.action == Action.BLUFF
+        was_bluff = last_play.action == Action.BLUFF
         if call == Action.CALL and was_bluff:
             caller.points += self.settings.points_per_call
             opponent.points -= self.settings.points_per_call
@@ -136,25 +141,8 @@ class GameEnvironment:
             result.call_outcomes[current_player].record(call == Action.CALL, was_bluff)
         logger.debug(f"player {current_player} call = {call.name}, was bluff = {was_bluff}")
 
-        game_over = self._is_game_over()
-        next_observation = self._observe(current_player)
-        caller.agent.store_experience(
-            observation,
-            call,
-            self._calculate_reward(observation, next_observation),
-            next_observation,
-            game_over,
-        )
-        opponent_next_observation = self._observe(opponent_index)
-        opponent.agent.store_experience(
-            pending.observation,
-            pending.action,
-            self._calculate_reward(pending.observation, opponent_next_observation),
-            opponent_next_observation,
-            game_over,
-        )
-        self.pending_play = None
-        return game_over
+        self.last_play = None
+        return self._is_game_over()
 
     def _make_play(self, current_player: int, result: EpisodeResult) -> bool:
         '''
@@ -167,10 +155,11 @@ class GameEnvironment:
         wait until the call is settled.
         '''
         player = self.players[current_player]
-        observation = self._observe(current_player)
+        observation = self._start_decision(current_player)
         play = player.agent.make_play_action(observation)
         if play not in observation.legal_play_actions():
             raise ValueError(f"agent chose illegal play action {play.name}")
+        self.open_decisions[current_player] = OpenDecision(observation, play)
 
         player.remove_cards(play)
         result.action_counts[current_player][play] += 1
@@ -180,30 +169,46 @@ class GameEnvironment:
             player.points += self.settings.points_per_empty  # scored before any call, see docstring
             player.deal(*self._generate_hand())
 
-        self.pending_play = PendingPlay(current_player, observation, play)
-        if self._is_game_over():
-            self._store_final_play()
-            return True
-        return False
+        self.last_play = LastPlay(current_player, play)
+        return self._is_game_over()
 
-    def _store_final_play(self) -> None:
+    def _start_decision(self, player_index: int) -> Observation:
         '''
-        Gives the player who made the last play of the game its final transition, since the
-        game ended before the opponent could call it.
+        Returns what the player sees now, after first handing the agent the transition for its
+        previous decision (which ends here).
         '''
-        if self.pending_play is None:
+        observation = self._observe(player_index)
+        self._close_decision(player_index, observation, done=False, extra_reward=0.0)
+        return observation
+
+    def _close_final_decisions(self, winner: int | None) -> None:
+        '''
+        Hands both agents the transition for their last decision of the game, marked as done.
+        If win_reward is set, the winner gets it added and the loser gets it taken away.
+        '''
+        for player_index in (0, 1):
+            extra_reward = 0.0
+            if winner is not None:
+                won = winner == player_index
+                extra_reward = self.settings.win_reward if won else -self.settings.win_reward
+            observation = self._observe(player_index)
+            self._close_decision(player_index, observation, done=True, extra_reward=extra_reward)
+
+    def _close_decision(
+        self, player_index: int, observation: Observation, done: bool, extra_reward: float
+    ) -> None:
+        '''
+        If the player has an open decision, gives its agent the transition from that decision
+        to observation, then clears it.
+        '''
+        open_decision = self.open_decisions[player_index]
+        if open_decision is None:
             return
-        pending = self.pending_play
-        player = self.players[pending.player_index]
-        next_observation = self._observe(pending.player_index)
-        player.agent.store_experience(
-            pending.observation,
-            pending.action,
-            self._calculate_reward(pending.observation, next_observation),
-            next_observation,
-            True,
+        reward = self._calculate_reward(open_decision.observation, observation) + extra_reward
+        self.players[player_index].agent.store_experience(
+            open_decision.observation, open_decision.action, reward, observation, done
         )
-        self.pending_play = None
+        self.open_decisions[player_index] = None
 
     def _observe(self, player_index: int) -> Observation:
         '''
@@ -212,9 +217,9 @@ class GameEnvironment:
         player = self.players[player_index]
         opponent = self.players[1 - player_index]
         opponent_played_two = (
-            self.pending_play is not None
-            and self.pending_play.player_index != player_index
-            and self.pending_play.action in (Action.PAIR, Action.BLUFF)
+            self.last_play is not None
+            and self.last_play.player_index != player_index
+            and self.last_play.action in (Action.PAIR, Action.BLUFF)
         )
         return Observation(
             own_points=player.points,
@@ -258,12 +263,22 @@ class GameEnvironment:
 
 
 @dataclass(frozen=True)
-class PendingPlay:
+class LastPlay:
     '''
-    A play that has been made but not yet called or let go by the opponent.
-    Holds who played it, what they saw when they played it, and what they played.
+    The most recent play of the game, which the next player may call. Holds who played it
+    and what they played.
     '''
 
     player_index: int
+    action: Action
+
+
+@dataclass(frozen=True)
+class OpenDecision:
+    '''
+    A decision whose transition hasn't been handed to the agent yet. Holds what the agent saw
+    and what it chose.
+    '''
+
     observation: Observation
     action: Action

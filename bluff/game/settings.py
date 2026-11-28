@@ -22,6 +22,8 @@ class GameSettings:
     call decision plus their play.
     hand_reward_weight scales the small reward learning agents get for getting rid of cards.
     It only affects learning, not the score.
+    win_reward is added to the winner's last reward of the game and taken from the loser's.
+    It only affects learning. At 0 the agents simply try to maximize their point lead.
     '''
 
     hand_size: int = 10
@@ -30,3 +32,4 @@ class GameSettings:
     points_to_win: int = 15
     turn_limit: int = 100
     hand_reward_weight: float = 0.9
+    win_reward: float = 0.0

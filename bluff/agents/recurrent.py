@@ -7,6 +7,8 @@ when there aren't enough yet, the start is padded with zeros. A real observation
 zeros (one of its two "last play" flags is always 1), so padding can't be mistaken for a real one.
 
 The same history is used for choosing actions and for training, and it's cleared every game.
+The game always hands over a transition just before the agent's next decision, so the
+transition's next state is exactly the sequence that decision will be made from.
 
 Contents, in order
 - RecurrentQSettings, the settings shared by the RNN and LSTM
@@ -16,7 +18,7 @@ Contents, in order
 from dataclasses import dataclass
 
 from bluff.agents.neural import NeuralQAgent, NeuralQSettings
-from bluff.game.actions import PLAY_ACTIONS, Action
+from bluff.game.actions import Action
 from bluff.game.observation import OBSERVATION_SIZE, Observation
 
 PADDING = [0.0] * OBSERVATION_SIZE
@@ -50,24 +52,23 @@ class RecurrentQAgent(NeuralQAgent):
         '''
         super().__init__(settings if settings is not None else RecurrentQSettings(), seed)
         self.history: list[list[float]] = []
-        self.last_sequences: dict[str, list[list[float]]] = {}
+        self.last_sequence: list[list[float]] = []
 
     def reset(self) -> None:
         '''
         Clears the history at the start of a new game.
         '''
         self.history = []
-        self.last_sequences = {}
+        self.last_sequence = []
 
-    def decision_state(self, observation: Observation, action_kind: str) -> list[list[float]]:
+    def decision_state(self, observation: Observation) -> list[list[float]]:
         '''
         Adds the observation to the history and returns the most recent sequence_length
         observations. Also remembers the sequence so the transition can use the same one.
         '''
         self.history.append(observation.to_scaled_vector())
-        sequence = self.recent_sequence(self.history)
-        self.last_sequences[action_kind] = sequence
-        return sequence
+        self.last_sequence = self.recent_sequence(self.history)
+        return self.last_sequence
 
     def transition_states(
         self, observation: Observation, action: Action, next_observation: Observation
@@ -76,8 +77,7 @@ class RecurrentQAgent(NeuralQAgent):
         Returns the sequence the action was chosen from, and the sequence the agent would see
         if its history continued with next_observation.
         '''
-        action_kind = "play" if action in PLAY_ACTIONS else "call"
-        state = self.last_sequences[action_kind]
+        state = self.last_sequence
         next_state = self.recent_sequence([*self.history, next_observation.to_scaled_vector()])
         return state, next_state
 

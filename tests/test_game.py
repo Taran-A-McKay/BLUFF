@@ -145,7 +145,7 @@ def test_new_game_starts_with_nothing_to_call() -> None:
     environment = GameEnvironment(RandomTestAgent(1), RandomTestAgent(2), seed=1)
     environment.play_episode()
     environment._start_episode()
-    assert environment.pending_play is None
+    assert environment.last_play is None
     assert not environment._observe(0).can_call()
 
 
@@ -171,3 +171,82 @@ def test_same_seed_gives_same_games() -> None:
     first = GameEnvironment(RandomTestAgent(1), RandomTestAgent(2), seed=7).play_episodes(50)
     second = GameEnvironment(RandomTestAgent(1), RandomTestAgent(2), seed=7).play_episodes(50)
     assert [result.points for result in first] == [result.points for result in second]
+
+
+class RecordingAgent(RandomTestAgent):
+    '''
+    A random agent that also records every decision it makes and every transition it gets.
+    '''
+
+    def __init__(self, seed: int) -> None:
+        '''
+        Creates the agent with empty records.
+        '''
+        super().__init__(seed)
+        self.decisions = 0
+        self.transitions: list[tuple[Observation, Action, float, Observation, bool]] = []
+
+    def make_call_action(self, observation: Observation) -> Action:
+        '''
+        Counts the decision and returns a random legal call action.
+        '''
+        self.decisions += 1
+        return super().make_call_action(observation)
+
+    def make_play_action(self, observation: Observation) -> Action:
+        '''
+        Counts the decision and returns a random legal play action.
+        '''
+        self.decisions += 1
+        return super().make_play_action(observation)
+
+    def store_experience(
+        self,
+        observation: Observation,
+        action: Action,
+        reward: float,
+        next_observation: Observation,
+        done: bool,
+    ) -> None:
+        '''
+        Records the transition.
+        '''
+        self.transitions.append((observation, action, reward, next_observation, done))
+
+
+def test_rewards_add_up_to_final_point_lead() -> None:
+    '''
+    Every decision gets exactly one transition, each one starts where the last one ended, only
+    the last is marked done, and the rewards add up to the player's final point lead. That last
+    part means no point change (including the opponent's plays) falls between transitions.
+    '''
+    settings = GameSettings(hand_reward_weight=0.0)
+    for seed in range(20):
+        agents = [RecordingAgent(seed), RecordingAgent(seed + 100)]
+        environment = GameEnvironment(agents[0], agents[1], settings, seed=seed)
+        result = environment.play_episode()
+        for index, agent in enumerate(agents):
+            assert len(agent.transitions) == agent.decisions
+            for earlier, later in zip(agent.transitions, agent.transitions[1:]):
+                assert earlier[3] == later[0]
+            assert [t[4] for t in agent.transitions].count(True) == 1
+            assert agent.transitions[-1][4]
+            point_lead = result.points[index] - result.points[1 - index]
+            assert sum(t[2] for t in agent.transitions) == point_lead
+
+
+def test_win_reward_goes_to_the_last_transition() -> None:
+    '''
+    With win_reward set, the winner's last reward is that much higher and the loser's that much
+    lower than without it.
+    '''
+    rewards = []
+    for win_reward in (0.0, 10.0):
+        agents = [RecordingAgent(1), RecordingAgent(2)]
+        settings = GameSettings(win_reward=win_reward)
+        result = GameEnvironment(agents[0], agents[1], settings, seed=3).play_episode()
+        rewards.append([agent.transitions[-1][2] for agent in agents])
+    assert result.winner is not None
+    loser = 1 - result.winner
+    assert rewards[1][result.winner] == rewards[0][result.winner] + 10.0
+    assert rewards[1][loser] == rewards[0][loser] - 10.0

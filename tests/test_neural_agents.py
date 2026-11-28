@@ -83,7 +83,7 @@ def test_recurrent_history_ends_with_current_observation() -> None:
     second = Observation(0, 2, 0, 4, True, own_pairs=0, own_singles=2)
     agent.make_play_action(first)
     action = agent.make_call_action(second)
-    state = agent.last_sequences["call"]
+    state = agent.last_sequence
     assert state == [PADDING, first.to_scaled_vector(), second.to_scaled_vector()]
 
     agent.store_experience(second, action, 0.0, first, False)
