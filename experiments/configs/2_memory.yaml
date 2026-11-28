@@ -1,0 +1,24 @@
+name: 2_memory
+description: >
+  Does memory help against an opponent with a pattern? SequentialBluff bluffs on every other
+  two-card play. The DQN has no memory, and the LSTM is tried with memories of 1, 3, 10 and 20
+  of its own recent decisions (10 is the default). The RNN is included at its default.
+seeds: [0, 1, 2]
+episodes: 1500
+learners:
+  - type: dqn
+  - type: rnn
+  - type: lstm
+    label: LSTM (memory 1)
+    settings: {sequence_length: 1}
+  - type: lstm
+    label: LSTM (memory 3)
+    settings: {sequence_length: 3}
+  - type: lstm
+    label: LSTM (memory 10)
+    settings: {sequence_length: 10}
+  - type: lstm
+    label: LSTM (memory 20)
+    settings: {sequence_length: 20}
+opponents:
+  - type: sequential_bluff

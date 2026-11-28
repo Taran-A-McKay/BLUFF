@@ -1,0 +1,19 @@
+name: 1_fixed_strategies
+description: >
+  Can every learner find the counter-strategy to a fixed opponent? Each learner plays the four
+  corner agents (always or never bluff, always or never call), SequentialBluff and Random.
+seeds: [0, 1, 2]
+episodes: 1500
+learners:
+  - type: tabular
+  - type: linear
+  - type: dqn
+  - type: rnn
+  - type: lstm
+opponents:
+  - type: fair
+  - type: wary
+  - type: sneaky
+  - type: aggressive
+  - type: sequential_bluff
+  - type: random

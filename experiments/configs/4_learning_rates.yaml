@@ -1,0 +1,26 @@
+name: 4_learning_rates
+description: >
+  What happens when two LSTMs with different learning rates play each other? Every pair of
+  slow (0.0001), default (0.001) and fast (0.01) learning rates is played, including each
+  rate against itself.
+seeds: [0, 1, 2]
+episodes: 1500
+matchups:
+  - player1: {type: lstm, label: LSTM (slow 0.0001), settings: {learning_rate: 0.0001}}
+    player2: {type: lstm, label: LSTM (slow 0.0001), settings: {learning_rate: 0.0001}}
+  - player1: {type: lstm, label: LSTM (slow 0.0001), settings: {learning_rate: 0.0001}}
+    player2: {type: lstm, label: LSTM (default 0.001), settings: {learning_rate: 0.001}}
+  - player1: {type: lstm, label: LSTM (slow 0.0001), settings: {learning_rate: 0.0001}}
+    player2: {type: lstm, label: LSTM (fast 0.01), settings: {learning_rate: 0.01}}
+  - player1: {type: lstm, label: LSTM (default 0.001), settings: {learning_rate: 0.001}}
+    player2: {type: lstm, label: LSTM (slow 0.0001), settings: {learning_rate: 0.0001}}
+  - player1: {type: lstm, label: LSTM (default 0.001), settings: {learning_rate: 0.001}}
+    player2: {type: lstm, label: LSTM (default 0.001), settings: {learning_rate: 0.001}}
+  - player1: {type: lstm, label: LSTM (default 0.001), settings: {learning_rate: 0.001}}
+    player2: {type: lstm, label: LSTM (fast 0.01), settings: {learning_rate: 0.01}}
+  - player1: {type: lstm, label: LSTM (fast 0.01), settings: {learning_rate: 0.01}}
+    player2: {type: lstm, label: LSTM (slow 0.0001), settings: {learning_rate: 0.0001}}
+  - player1: {type: lstm, label: LSTM (fast 0.01), settings: {learning_rate: 0.01}}
+    player2: {type: lstm, label: LSTM (default 0.001), settings: {learning_rate: 0.001}}
+  - player1: {type: lstm, label: LSTM (fast 0.01), settings: {learning_rate: 0.01}}
+    player2: {type: lstm, label: LSTM (fast 0.01), settings: {learning_rate: 0.01}}
