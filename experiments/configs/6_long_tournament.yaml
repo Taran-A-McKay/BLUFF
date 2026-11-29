@@ -1,0 +1,38 @@
+name: 6_long_tournament
+description: >
+  The tournament again, but more than three times as long (5000 games), to see whether two
+  learners keep adapting to each other once the short tournament would have stopped. Every
+  learner also plays a copy of itself. All at their default settings.
+seeds: [0, 1, 2]
+episodes: 5000
+matchups:
+  - player1: {type: tabular}
+    player2: {type: tabular}
+  - player1: {type: tabular}
+    player2: {type: linear}
+  - player1: {type: tabular}
+    player2: {type: dqn}
+  - player1: {type: tabular}
+    player2: {type: rnn}
+  - player1: {type: tabular}
+    player2: {type: lstm}
+  - player1: {type: linear}
+    player2: {type: linear}
+  - player1: {type: linear}
+    player2: {type: dqn}
+  - player1: {type: linear}
+    player2: {type: rnn}
+  - player1: {type: linear}
+    player2: {type: lstm}
+  - player1: {type: dqn}
+    player2: {type: dqn}
+  - player1: {type: dqn}
+    player2: {type: rnn}
+  - player1: {type: dqn}
+    player2: {type: lstm}
+  - player1: {type: rnn}
+    player2: {type: rnn}
+  - player1: {type: rnn}
+    player2: {type: lstm}
+  - player1: {type: lstm}
+    player2: {type: lstm}

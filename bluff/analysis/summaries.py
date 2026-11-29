@@ -19,6 +19,8 @@ from bluff.analysis.style import (
     SECONDARY_INK,
     STYLE,
     add_footnote,
+    label_outer_panels,
+    panel_figure,
     save,
 )
 
@@ -37,12 +39,11 @@ def plot_learning_speed(
     Learners that never reached it in some seed are marked "not reached" at the right edge.
     '''
     with plt.rc_context({**STYLE, "axes.grid.axis": "x"}):
-        figure, axes = plt.subplots(
-            1, len(opponents), figsize=(3.4 * len(opponents), 0.45 * len(learners) + 1.6),
-            sharey=True, sharex=True, squeeze=False,
+        figure, panels, columns = panel_figure(
+            len(opponents), 3.4, 0.45 * len(learners) + 1.3, sharey=True, sharex=True
         )
         games = len(next(iter(runs.values()))[0]["episode"])
-        for axis, opponent in zip(axes[0], opponents):
+        for axis, opponent in zip(panels, opponents):
             for row, learner in enumerate(learners):
                 reached = [
                     games_to_reach(run, target, window) for run in runs[f"{learner} vs {opponent}"]
@@ -57,9 +58,9 @@ def plot_learning_speed(
                           markeredgecolor="white", markeredgewidth=1.5)
             axis.set_title(f"vs {opponent}")
             axis.set_xlim(0, games)
-            axis.set_xlabel("games played")
-        axes[0, 0].set_yticks(range(len(learners)), learners)
-        axes[0, 0].invert_yaxis()
+        label_outer_panels(panels, columns, "games played", "")
+        panels[0].set_yticks(range(len(learners)), learners)
+        panels[0].invert_yaxis()
         figure.suptitle(f"How fast each learner reaches {target:.0%} wins", x=0.01,
                         ha="left", fontsize=13)
         add_footnote(figure, f"First game where the {window}-game rolling win rate reaches "
@@ -76,12 +77,10 @@ def plot_first_player(
     the two dots means going first matters.
     '''
     with plt.rc_context({**STYLE, "axes.grid.axis": "x"}):
-        figure, axes = plt.subplots(
-            1, len(opponents), figsize=(3.4 * len(opponents) + 1.2,
-                                        0.45 * len(learners) + 1.6),
-            sharey=True, sharex=True, squeeze=False,
+        figure, panels, columns = panel_figure(
+            len(opponents), 3.4, 0.45 * len(learners) + 1.3, 1.2, sharey=True, sharex=True
         )
-        for axis, opponent in zip(axes[0], opponents):
+        for axis, opponent in zip(panels, opponents):
             for row, learner in enumerate(learners):
                 first, second = first_player_win_rates(runs[f"{learner} vs {opponent}"])
                 colour = LEARNER_COLOURS[learner]
@@ -95,10 +94,10 @@ def plot_first_player(
             axis.axvline(0.5, color=AXIS, linewidth=1)
             axis.set_xlim(0, 1)
             axis.set_title(f"vs {opponent}")
-            axis.set_xlabel("win rate")
-        axes[0, 0].set_yticks(range(len(learners)), learners)
-        axes[0, 0].invert_yaxis()
-        legend = axes[0, -1].legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize=9)
+        label_outer_panels(panels, columns, "win rate", "")
+        panels[0].set_yticks(range(len(learners)), learners)
+        panels[0].invert_yaxis()
+        legend = panels[columns - 1].legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize=9)
         for handle in legend.legend_handles:
             handle.set_markeredgecolor(SECONDARY_INK)
             if handle.get_markerfacecolor() != "white":

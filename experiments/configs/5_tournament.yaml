@@ -1,0 +1,28 @@
+name: 5_tournament
+description: >
+  Just for fun. Every learner plays every other learner once, all at their default settings,
+  which experiments 2 and 4 showed were the best (LSTM memory 10, learning rate 0.001).
+  Both players learn at the same time.
+seeds: [0, 1, 2]
+episodes: 1500
+matchups:
+  - player1: {type: tabular}
+    player2: {type: linear}
+  - player1: {type: tabular}
+    player2: {type: dqn}
+  - player1: {type: tabular}
+    player2: {type: rnn}
+  - player1: {type: tabular}
+    player2: {type: lstm}
+  - player1: {type: linear}
+    player2: {type: dqn}
+  - player1: {type: linear}
+    player2: {type: rnn}
+  - player1: {type: linear}
+    player2: {type: lstm}
+  - player1: {type: dqn}
+    player2: {type: rnn}
+  - player1: {type: dqn}
+    player2: {type: lstm}
+  - player1: {type: rnn}
+    player2: {type: lstm}

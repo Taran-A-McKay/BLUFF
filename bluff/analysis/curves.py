@@ -21,6 +21,8 @@ from bluff.analysis.style import (
     STYLE,
     add_footnote,
     draw_metric,
+    label_outer_panels,
+    panel_figure,
     rolling_footnote,
     save,
 )
@@ -68,22 +70,24 @@ def plot_learner_comparison(
     window: int,
     path: Path,
     rate: bool = True,
+    colours: dict[str, str] = LEARNER_COLOURS,
 ) -> None:
     '''
     Saves one panel per opponent with every learner's line for one metric, to compare how fast
     and how well each learner does. rate is True for metrics between 0 and 1, which get a fixed
     0 to 1 axis. Win rate gets a line at 0.5 (even), and call precision gets one at the 1/3
-    break-even point where calling starts to pay off.
+    break-even point where calling starts to pay off. colours maps each learner to its line
+    colour, for learners that aren't one of the five standard ones.
     '''
     with plt.rc_context(STYLE):
-        figure, axes = plt.subplots(
-            1, len(opponents), figsize=(3.6 * len(opponents) + 1.2, 3.2), sharey=True,
-            squeeze=False,
+        width, height = (3.6, 2.9) if len(opponents) > 1 else (6.5, 3.8)
+        figure, panels, columns = panel_figure(
+            len(opponents), width, height, 1.2, sharey=True, sharex=True
         )
-        for axis, opponent in zip(axes[0], opponents):
+        for axis, opponent in zip(panels, opponents):
             for learner in learners:
                 matchup_runs = runs[f"{learner} vs {opponent}"]
-                draw_metric(axis, matchup_runs, metric, window, LEARNER_COLOURS[learner], learner)
+                draw_metric(axis, matchup_runs, metric, window, colours[learner], learner)
             if metric == "win_rate":
                 axis.axhline(0.5, color=AXIS, linewidth=1)
             if metric == "call_precision":
@@ -93,10 +97,10 @@ def plot_learner_comparison(
             if metric == "point_lead":
                 axis.axhline(0, color=AXIS, linewidth=1)
             axis.set_title(f"vs {opponent}")
-            axis.set_xlabel("game")
             if rate:
                 axis.set_ylim(-0.02, 1.02)
-        axes[0, -1].legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize=9)
+        label_outer_panels(panels, columns, "game", "")
+        panels[columns - 1].legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize=9)
         figure.suptitle(title, x=0.01, ha="left", fontsize=13)
         add_footnote(figure, rolling_footnote(runs, window))
         save(figure, path)

@@ -3,7 +3,7 @@ description: >
   Can a learner figure out a complicated strategy that never changes? Each learner plays a
   static linear agent and three frozen neural networks, whose choices depend on the situation.
   The seeds pick which strategy each one plays, and were chosen for varied behaviour.
-seeds: [0, 1, 2]
+seeds: [0, 1, 2, 3, 4]
 episodes: 1500
 learners:
   - type: tabular

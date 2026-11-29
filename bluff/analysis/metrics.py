@@ -5,7 +5,8 @@ Every metric is measured over a rolling window of games (window games ending at 
 then averaged across seeds. Rates are ratios of totals within the window (like calls divided by
 chances to call), so games where something rarely happened don't get extra weight.
 
-The metrics, all from player 1's point of view (the agent being studied)
+The metrics, all from player 1's point of view (the agent being studied, or the row player when
+two learners meet. swap_players gives player 2's view)
 - win_rate, games won (a tie counts as half)
 - call_rate, how often it called when calling was allowed
 - bluff_rate, how often it bluffed when it had two singles to bluff with
@@ -18,6 +19,7 @@ Contents, in order
 - load_experiment and load_run, which read the CSVs, and load_decisions for the decision files
 - METRICS and rolling_metric, which compute a metric for one run
 - SeedSummary and summarize, which combine seeds
+- swap_players, which lets every metric be measured from player 2's side
 '''
 
 import csv
@@ -175,3 +177,21 @@ def final_value(runs: list[Run], metric: str, window: int) -> float:
     Returns the metric over the last window games, averaged across seeds.
     '''
     return float(np.nanmean([rolling_metric(run, metric, window)[-1] for run in runs]))
+
+
+def swap_players(run: Run) -> Run:
+    '''
+    Returns a copy of a run seen from player 2's side, with the p1_ and p2_ columns swapped and
+    the winner and first player relabelled, so every metric can be measured for player 2.
+    '''
+    swapped = {}
+    for column, values in run.items():
+        if column.startswith("p1_"):
+            swapped["p2_" + column[3:]] = values
+        elif column.startswith("p2_"):
+            swapped["p1_" + column[3:]] = values
+        else:
+            swapped[column] = values
+    for column in ("winner", "first_player"):
+        swapped[column] = np.where(run[column] == 0, 0, 3 - run[column])
+    return swapped

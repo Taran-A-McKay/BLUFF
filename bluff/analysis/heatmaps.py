@@ -8,6 +8,7 @@ Contents, in order
 - small helpers
 '''
 
+import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -17,6 +18,7 @@ from bluff.analysis.metrics import Run, final_value
 from bluff.analysis.style import (
     BLUE_RAMP,
     EMPTY_CELL,
+    MAX_COLUMNS,
     PRIMARY_INK,
     SECONDARY_INK,
     STYLE,
@@ -26,6 +28,7 @@ from bluff.analysis.style import (
 
 MIN_CHANCES = 20  # cells with fewer chances than this are left blank, since the rate is noise
 BLOCK_NAMES = ("Early", "Middle", "Late")
+FINAL_SCALE_START = 0.5  # final win rate colours start at an even match, where differences are
 
 
 def plot_final_heatmap(
@@ -39,7 +42,8 @@ def plot_final_heatmap(
 ) -> None:
     '''
     Saves a grid of the metric's final value (last window games, averaged over seeds) with one
-    row per learner and one column per opponent.
+    row per learner and one column per opponent. The colours run from FINAL_SCALE_START to 1,
+    so small differences near the top still show. Anything lower gets the lightest colour.
     '''
     values = np.array([
         [final_value(runs[f"{learner} vs {opponent}"], metric, window) for opponent in opponents]
@@ -49,14 +53,17 @@ def plot_final_heatmap(
         figure, axis = plt.subplots(
             figsize=(1.4 * len(opponents) + 2, 0.55 * len(learners) + 1.4)
         )
-        axis.imshow(values, cmap=BLUE_RAMP, vmin=0, vmax=1, aspect="auto")
+        axis.imshow(values, cmap=BLUE_RAMP, vmin=FINAL_SCALE_START, vmax=1, aspect="auto")
         for row, column in np.ndindex(values.shape):
+            shade = (values[row, column] - FINAL_SCALE_START) / (1 - FINAL_SCALE_START)
             axis.text(column, row, f"{values[row, column]:.2f}", ha="center", va="center",
-                      color=cell_ink(values[row, column]), fontsize=10)
+                      color=cell_ink(shade), fontsize=10)
         axis.set_xticks(range(len(opponents)), [f"vs {name}" for name in opponents])
         axis.set_yticks(range(len(learners)), learners)
         clean_grid_axis(axis)
         axis.set_title(title, fontsize=12)
+        add_footnote(figure, f"Averaged over seeds. Shading runs from {FINAL_SCALE_START} "
+                     "(an even match) to 1.")
         save(figure, path)
 
 
@@ -64,24 +71,33 @@ def plot_decision_heatmaps(
     decisions: dict[str, list[dict]], learner: str, opponents: list[str], path: Path
 ) -> None:
     '''
-    Saves a learner's decision heatmaps, one column per opponent. The top row is how often it
-    bluffed when it could, by its own hand size and point lead. The bottom row is how often it
-    called when it could, by the opponent's hand size and its point lead. decisions maps each
+    Saves a learner's decision heatmaps, a pair of panels per opponent, wrapped into rows of at
+    most MAX_COLUMNS opponents. The top panel of each pair is how often it bluffed when it
+    could, by its own hand size and point lead. The bottom panel is how often it called when it
+    could, by the opponent's hand size and its point lead. decisions maps each
     matchup label to the decision counts of its seeds.
     '''
+    rows = (
+        ("bluff", "bluffs when it can", "its hand size"),
+        ("call", "calls when it can", "opponent's hand size"),
+    )
+    columns = math.ceil(len(opponents) / math.ceil(len(opponents) / MAX_COLUMNS))
+    blocks = math.ceil(len(opponents) / columns)
     with plt.rc_context({**STYLE, "axes.grid": False}):
         figure, axes = plt.subplots(
-            2, len(opponents), figsize=(3.6 * len(opponents) + 1.5, 7), squeeze=False
+            2 * blocks, columns, figsize=(3.6 * columns + 1, 3.2 * blocks * 2),
+            squeeze=False, layout="constrained",
         )
-        for column, opponent in enumerate(opponents):
+        for spare in range(len(opponents), blocks * columns):
+            block, column = divmod(spare, columns)
+            axes[2 * block, column].set_visible(False)
+            axes[2 * block + 1, column].set_visible(False)
+        for index, opponent in enumerate(opponents):
+            block, column = divmod(index, columns)
             seeds = decisions[f"{learner} vs {opponent}"]
-            rows = (
-                ("bluff", "bluffs when it can", "its hand size"),
-                ("call", "calls when it can", "opponent's hand size"),
-            )
             for row, (kind, title, row_label) in enumerate(rows):
+                axis = axes[2 * block + row, column]
                 rates = decision_rates(seeds, kind)
-                axis = axes[row, column]
                 image = draw_decision_grid(axis, rates, seeds[0]["lead_limit"])
                 axis.set_title(f"vs {opponent}, {title}", fontsize=10)
                 axis.set_ylabel(row_label if column == 0 else "")
@@ -96,8 +112,7 @@ def plot_decision_heatmaps(
             f"From the last recorded games of each run, all seeds combined. Blank cells had "
             f"fewer than {MIN_CHANCES} chances.",
         )
-        figure.savefig(path)
-        plt.close(figure)
+        save(figure, path)
 
 
 def plot_confusion_matrices(

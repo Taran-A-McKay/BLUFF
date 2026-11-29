@@ -26,6 +26,8 @@ from bluff.analysis.style import (
     SECONDARY_INK,
     STYLE,
     add_footnote,
+    label_outer_panels,
+    panel_figure,
     save,
 )
 
@@ -46,10 +48,8 @@ def plot_strategy_map(
     small hollow circle and end with a filled dot. The opponent's own corner is outlined.
     '''
     with plt.rc_context({**STYLE, "axes.grid": False}):
-        figure, axes = plt.subplots(
-            1, len(opponents), figsize=(3.7 * len(opponents) + 1.2, 3.9), squeeze=False
-        )
-        for axis, opponent in zip(axes[0], opponents):
+        figure, panels, columns = panel_figure(len(opponents), 3.4, 3.7, 1.2)
+        for axis, opponent in zip(panels, opponents):
             draw_square(axis, opponent)
             for learner in learners:
                 calls, bluffs = strategy_path(runs[f"{learner} vs {opponent}"], window)
@@ -59,11 +59,9 @@ def plot_strategy_map(
                           markeredgecolor=colour, markeredgewidth=1.5)
                 axis.plot(calls[-1], bluffs[-1], "o", markersize=8, color=colour,
                           markeredgecolor="white", markeredgewidth=1.5)
-            axis.set_title(f"vs {opponent}")
-        axes[0, 0].set_ylabel("bluffs when it can")
-        for axis in axes[0]:
-            axis.set_xlabel("calls when it can")
-        axes[0, -1].legend(loc="upper left", bbox_to_anchor=(1.04, 1), fontsize=9)
+            axis.set_title(f"vs {opponent}", pad=16)
+        label_outer_panels(panels, columns, "calls when it can", "bluffs when it can")
+        panels[columns - 1].legend(loc="upper left", bbox_to_anchor=(1.04, 1), fontsize=9)
         figure.suptitle("Where each learner's strategy goes", x=0.01, ha="left", fontsize=13)
         add_footnote(
             figure,
