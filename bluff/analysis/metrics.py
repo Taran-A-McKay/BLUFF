@@ -88,13 +88,18 @@ def windowed_sum(values: np.ndarray, window: int) -> np.ndarray:
     return totals - shifted
 
 
-def ratio_metric(numerator: Callable[[Run], np.ndarray], denominator: Callable[[Run], np.ndarray]):
+def ratio_metric(
+    numerator: Callable[[Run], np.ndarray], denominator: Callable[[Run], np.ndarray]
+) -> Callable[[Run, int], np.ndarray]:
     '''
     Returns a metric function that divides the windowed totals of two columns. Windows where the
     denominator is 0 give NaN, so nothing is plotted there instead of a made-up 0.
     '''
 
     def metric(run: Run, window: int) -> np.ndarray:
+        '''
+        Returns the ratio of the two windowed totals for each game of the run.
+        '''
         top = windowed_sum(numerator(run), window)
         bottom = windowed_sum(denominator(run), window)
         with np.errstate(invalid="ignore", divide="ignore"):

@@ -81,7 +81,7 @@ Debug output is off by default and turned on with the `--debug` flag. When it's 
 [DEBUG] bluff.game.environment | call action = call, opponent last play = bluff
 ```
 
-`print` and the Rich terminal interface are only used for output meant for the user.
+`print` is only used for output meant for the user, like experiment progress.
 
 ## Experiment settings
 
@@ -89,7 +89,6 @@ Debug output is off by default and turned on with the `--debug` flag. When it's 
 - Each experiment has a YAML file in `experiments/configs/` with the values it uses, including the random seed.
 - A small loader reads the YAML into the settings classes and stops with an error if a setting is misspelled or missing.
 - Every run saves its config next to its results, so each figure can be traced back to exactly what made it.
-- The interactive mode builds the same settings classes from the choices made in the interface.
 
 ## File organization
 

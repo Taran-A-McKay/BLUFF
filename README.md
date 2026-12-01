@@ -4,8 +4,6 @@
 
 BLUFF is a small two-player card game built around bluffing. This project trains five kinds of reinforcement learning agents to play it, from a simple Q-table up to recurrent neural networks, and looks at what strategies they discover against fixed opponents and against each other.
 
-> **Draft.** The writing here is a placeholder and will be rewritten. The figures come from the full experiments.
-
 ![Where each learner's strategy goes](results/figures/1_fixed_strategies/strategy_map.png)
 
 ## The game
@@ -38,11 +36,13 @@ They learn against three kinds of opponents.
 
 ## Results
 
-Every result is averaged over 5 seeds (3 for the learner vs learner experiments).
+Each learner plays 1,500 games per run (5,000 in the long tournament). Results are averaged over 5 seeds, or 3 for the experiments where learners play each other.
 
 ### Every learner finds the counter-strategy
 
-Against each simple opponent, every learner moves toward the strategy that beats it. It bluffs against Fair since Fair never calls, plays honestly against Wary since Wary always calls, and calls a lot against the opponents that bluff. The four neural and linear learners end up winning 91 to 100% of games against the simple opponents. The tabular agent is the slowest because it can't generalize from one situation to another.
+Against each simple opponent, every learner moves toward the strategy that beats it. It bluffs against Fair since Fair never calls, plays honestly against Wary since Wary always calls, and calls a lot against the opponents that bluff. The linear and neural learners end up winning 91 to 100% of their games against the opponents with a fixed strategy. The tabular agent is the slowest because it can't generalize from one situation to another.
+
+Random is the hardest opponent to beat since there's no strategy to figure out. Even so, the RNN and LSTM win 87 to 88% of their games against it, compared with 71 to 75% for Linear and DQN.
 
 ![Final win rate against each fixed opponent](results/figures/1_fixed_strategies/final_win_rate.png)
 
@@ -50,7 +50,7 @@ Against each simple opponent, every learner moves toward the strategy that beats
 
 ### Neural networks handle complex opponents better
 
-Against the frozen networks, the linear learner levels off at 87 to 94% while the DQN, RNN and LSTM reach 96 to 99%.
+A frozen network plays a strategy that changes with the situation in a non-linear way. Against these opponents the linear learner levels off at 87 to 94% wins while the DQN, RNN and LSTM reach 96 to 99%.
 
 ![Win rate against complex opponents](results/figures/3_complex_static/win_rate.png)
 
@@ -66,7 +66,7 @@ The heatmaps show how. The DQN and the 1-step LSTM call at almost every hand siz
 
 ### Learners against learners
 
-In a round robin tournament where both players keep learning for 5,000 games, the two learners with memory come out on top.
+In a round robin tournament where both players keep learning for 5,000 games, the two learners with memory come out on top. They beat every learner without memory, even though those opponents never stop changing.
 
 ![Overall standings](results/figures/6_long_tournament/standings.png)
 
@@ -93,11 +93,17 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-Run an experiment and draw its figures.
+Run an experiment and draw its figures. Add `--debug` to see every decision as it happens.
 
 ```bash
 python experiments/run.py experiments/configs/1_fixed_strategies.yaml --workers 4
 python experiments/plot_baselines.py 1_fixed_strategies
+```
+
+Or run every experiment in a row. This takes about 4 to 5 hours on a laptop with 4 workers.
+
+```bash
+bash experiments/run_all.sh
 ```
 
 | Experiment | Config | Plot script |
@@ -131,6 +137,16 @@ results/       saved figures
 tests/         tests for the game, the agents, the experiment runner and the analysis
 original/      the two original Colab notebooks this project grew from
 ```
+
+## What's next
+
+The original idea behind this project was to see whether one network could learn to predict another network's moves while both are still learning. The tournament hints at this, since the learners with memory keep beating opponents that never stop changing. But call precision can't show it directly, because when two learners meet it settles at the 1/3 break-even point no matter how well either one reads the other.
+
+The next step is to give each network a second output that predicts whether the opponent's two-card play is a bluff, and to reveal every play after the call so that output has something to learn from. Running it three ways would pull the questions apart.
+
+- **No prediction output**, as the networks are now
+- **A prediction output that can read the network but not change it**, to measure how much an agent learns about its opponent just by trying to win
+- **A prediction output that trains with the rest of the network**, to see whether learning to predict makes it a better player
 
 ## History
 
